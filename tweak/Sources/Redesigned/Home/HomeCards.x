@@ -10,14 +10,6 @@ static NSHashTable<UIView *> *parallaxCards(void) {
     return cards;
 }
 
-static UIImageView *coverImageView(UIView *card) {
-    UIView *holder = SGRFindByIdentifier(card, @"Encore.ImageView", &kImageKey);
-    for (UIView *sub in holder.subviews) {
-        if ([sub isKindOfClass:UIImageView.class]) return (UIImageView *)sub;
-    }
-    return nil;
-}
-
 static void registerParallaxCard(UIView *card, UIView *holder, UIImageView *image) {
     if (!card || !holder || !image) return;
     if (!objc_getAssociatedObject(image, &kParallaxBaseTransformKey)) {
