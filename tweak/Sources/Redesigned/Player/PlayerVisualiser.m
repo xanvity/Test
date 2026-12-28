@@ -2,8 +2,8 @@
 // cover's colors, over the Fluid field held still (PlayerField.x keeps the field Fluid for this choice, as for
 // Animated, so the ⋯ menu moves between all six background styles without a restart).
 //
-// The sound is Spotify's output as it plays, read on the render thread through the audio effects' notify
-// (SGAudioSetOutputReader, Shared/AudioEffects/AudioEffects.h) into SGRSpectrum.m's bands. Here, on the main
+// The sound is Spotify's final speaker-bound output, read by SGRSpectrumTap.x at the last stage of
+// SGAudioPipeline and fed into SGRSpectrum.m's bands. The tap is enabled only while this view is reading. Here, on the main
 // thread, a display link reads the bands, brings them to a share of the song's own loudness (the loudest band of
 // the last few seconds at the top, so a quiet track moves as much as a loud one), eases each band up quickly
 // and down slowly, and draws two soft hills across the foot of the screen, mirrored about its middle, the bass
