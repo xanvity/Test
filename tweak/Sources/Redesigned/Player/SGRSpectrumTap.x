@@ -1,4 +1,5 @@
 // Reads the final speaker-bound audio for the player's shader, only while the visualizer is active.
+#import <Foundation/Foundation.h>
 #import <AudioToolbox/AudioToolbox.h>
 #import <stdatomic.h>
 #import <string.h>
