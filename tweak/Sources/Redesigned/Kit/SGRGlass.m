@@ -101,10 +101,10 @@ UIView *SGRGlassInside(UIView *control, const void *key, CGFloat side) {
 
 UIView *SGRGlassCapsuleInside(UIView *control, const void *key, CGSize size, BOOL prominent) {
     return glassInside(control, key, size, YES, 0, prominent);
+}
 
 UIView *SGRGlassRoundedInside(UIView *control, const void *key, CGSize size, CGFloat radius, BOOL prominent) {
     return glassInside(control, key, size, NO, radius, prominent);
-}
 }
 
 static UIVisualEffect *shapeEffect(SGRGlassMode mode) {

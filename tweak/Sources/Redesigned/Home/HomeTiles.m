@@ -7,7 +7,7 @@ static const CGFloat kInset = 6, kCoverRadius = 11, kPillRadius = 18;
 // The original look, when the Home page switch is off.
 static const CGFloat kPlainInset = 5, kPlainCoverRadius = 4;
 
-static char kSurfaceKey, kImageKey, kShownKey;
+static char kSurfaceKey, kImageKey, kShownKey, kAmbientKey;
 
 // Tints already worked out, by the image object while it lives (main thread only).
 static NSMapTable<UIImage *, UIColor *> *tints(void) {
@@ -65,8 +65,22 @@ static UIView *surfaceIn(UIView *tile, UIView *fill) {
     layer.masksToBounds = YES;
     layer.borderWidth = 1;
     layer.borderColor = [UIColor colorWithWhite:1 alpha:0.22].CGColor;
+    CAGradientLayer *ambient = objc_getAssociatedObject(surface, &kAmbientKey);
+    if (!ambient) {
+        ambient = [CAGradientLayer layer];
+        ambient.type = kCAGradientLayerRadial;
+        ambient.startPoint = CGPointMake(0.30, 0.28);
+        ambient.endPoint = CGPointMake(0.96, 0.92);
+        ambient.colors = @[(id)[UIColor colorWithWhite:1 alpha:0.22].CGColor, (id)[UIColor colorWithWhite:1 alpha:0].CGColor];
+        [layer insertSublayer:ambient atIndex:0];
+        objc_setAssociatedObject(surface, &kAmbientKey, ambient, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    if (!CGRectEqualToRect(ambient.frame, surface.bounds)) ambient.frame = surface.bounds;
+
     CAGradientLayer *sheen = nil;
-    for (CALayer *sub in layer.sublayers) if ([sub isKindOfClass:CAGradientLayer.class]) sheen = (CAGradientLayer *)sub;
+    for (CALayer *sub in layer.sublayers) {
+        if ([sub isKindOfClass:CAGradientLayer.class] && sub != ambient) sheen = (CAGradientLayer *)sub;
+    }
     if (!sheen) {
         sheen = [CAGradientLayer layer];
         sheen.colors = @[(id)[UIColor colorWithWhite:1 alpha:0.20].CGColor, (id)[UIColor colorWithWhite:1 alpha:0.02].CGColor,
@@ -114,12 +128,28 @@ static UIColor *vivid(UIColor *color) {
 
 static void tint(UIView *tile, UIView *surface, UIColor *color, BOOL animated) {
     color = vivid(color);
-    if ([surface.backgroundColor isEqual:color]) return;
-    if (!animated || !tile.window) {
-        surface.backgroundColor = color;
+    UIColor *base = SGRHomeGlassStyle() ? [color colorWithAlphaComponent:0.18] : color;
+    CAGradientLayer *ambient = objc_getAssociatedObject(surface, &kAmbientKey);
+    if (ambient) {
+        UIColor *glow = SGRHomeGlassStyle() ? [color colorWithAlphaComponent:0.46] : [color colorWithAlphaComponent:0.12];
+        NSArray *colors = @[(id)glow.CGColor, (id)[glow colorWithAlphaComponent:0].CGColor];
+        if (!animated || !tile.window || SGRReduceMotion()) ambient.colors = colors;
+        else {
+            CABasicAnimation *change = [CABasicAnimation animationWithKeyPath:@"colors"];
+            change.fromValue = ambient.presentationLayer ? ((CAGradientLayer *)ambient.presentationLayer).colors : ambient.colors;
+            change.toValue = colors;
+            change.duration = SGRCrossfade;
+            change.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseInEaseOut];
+            ambient.colors = colors;
+            [ambient addAnimation:change forKey:@"sgr.artworkTint"];
+        }
+    }
+    if ([surface.backgroundColor isEqual:base]) return;
+    if (!animated || !tile.window || SGRReduceMotion()) {
+        surface.backgroundColor = base;
         return;
     }
-    SGRAnimate(SGRMotionFade, ^{ surface.backgroundColor = color; }, nil);
+    SGRAnimate(SGRMotionFade, ^{ surface.backgroundColor = base; }, nil);
 }
 
 static void refresh(UIView *tile) {

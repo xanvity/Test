@@ -1,6 +1,8 @@
 #import "Core/SGCore.h"
 #import "Navbar.h"
 #import "Redesigned/Kit/SGRTokens.h"
+#import "Redesigned/Kit/SGRPalette.h"
+#import "Redesigned/Kit/SGRBridges.h"
 #import "Redesigned/NowPlayingBar/NowPlayingBar.h"
 #import "Settings/SGPage.h"
 #import "Shared/Navigation/TabIcons.h"
@@ -542,14 +544,32 @@ static const NSUInteger kFadeStops = 7;
 
 @interface SGRTabBarHost : UIView
 - (void)setFadeVisible:(BOOL)visible;
+- (void)setArtworkImage:(UIImage *)image;
 @end
 
 @implementation SGRTabBarHost {
     CAGradientLayer *_fade;
+    CAGradientLayer *_artworkGlow;
 }
 
 - (instancetype)initWithFrame:(CGRect)frame {
     if (!(self = [super initWithFrame:frame])) return nil;
+    _artworkGlow = [CAGradientLayer layer];
+    _artworkGlow.type = kCAGradientLayerRadial;
+    _artworkGlow.startPoint = CGPointMake(0.50, 0.50);
+    _artworkGlow.endPoint = CGPointMake(1.0, 1.0);
+    _artworkGlow.colors = @[(id)[UIColor colorWithWhite:1 alpha:0].CGColor, (id)[UIColor colorWithWhite:1 alpha:0].CGColor];
+    _artworkGlow.locations = @[@0, @1];
+    [self.layer insertSublayer:_artworkGlow atIndex:0];
+
+    __weak SGRTabBarHost *weakHost = self;
+    [NSNotificationCenter.defaultCenter addObserverForName:SGRNowPlayingArtworkDidChangeNotification object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *note) {
+        UIImage *image = note.userInfo[@"image"];
+        if (![image isKindOfClass:UIImage.class]) image = SGRNowPlayingArtwork(NULL, NULL);
+        [weakHost setArtworkImage:image];
+    }];
+    [self setArtworkImage:SGRNowPlayingArtwork(NULL, NULL)];
+
     _fade = [CAGradientLayer layer];
     NSNull *off = NSNull.null;
     _fade.actions = @{@"bounds": off, @"position": off, @"frame": off};
@@ -572,12 +592,42 @@ static const NSUInteger kFadeStops = 7;
     _fade.opacity = visible ? 1 : 0;
 }
 
+- (void)setArtworkImage:(UIImage *)image {
+    if (!image.CGImage) {
+        _artworkGlow.colors = @[(id)[UIColor colorWithWhite:1 alpha:0].CGColor, (id)[UIColor colorWithWhite:1 alpha:0].CGColor];
+        return;
+    }
+    SGRPaletteRequest request = {0};
+    __weak SGRTabBarHost *weakHost = self;
+    [SGRPalette paletteForImage:image request:request completion:^(SGRPalette *palette) {
+        SGRTabBarHost *host = weakHost;
+        if (!host || !palette.edgeColor) return;
+        UIColor *color = [palette.edgeColor colorWithAlphaComponent:0.30];
+        NSArray *colors = @[(id)color.CGColor, (id)[color colorWithAlphaComponent:0].CGColor];
+        if (SGRReduceMotion() || !host.window) {
+            host->_artworkGlow.colors = colors;
+            return;
+        }
+        NSArray *from = host->_artworkGlow.presentationLayer
+            ? ((CAGradientLayer *)host->_artworkGlow.presentationLayer).colors : host->_artworkGlow.colors;
+        CABasicAnimation *change = [CABasicAnimation animationWithKeyPath:@"colors"];
+        change.fromValue = from;
+        change.toValue = colors;
+        change.duration = SGRCrossfade;
+        change.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseInEaseOut];
+        host->_artworkGlow.colors = colors;
+        [host->_artworkGlow addAnimation:change forKey:@"sgr.navigationArtworkGlow"];
+    }];
+}
+
 - (void)layoutSubviews {
     [super layoutSubviews];
     BOOL visible = SGFlag(SGRKeyNavbarBottomGradient, YES);
     _fade.hidden = !visible;
     _fade.opacity = visible ? 1 : 0;
     CGRect bounds = self.bounds;
+    CGRect glow = CGRectMake(0, bounds.size.height * 0.12, bounds.size.width, bounds.size.height * 0.88);
+    if (!CGRectEqualToRect(_artworkGlow.frame, glow)) _artworkGlow.frame = glow;
     CGRect fade = CGRectMake(0, -kFadeRise, bounds.size.width, bounds.size.height + kFadeRise);
     if (!CGRectEqualToRect(_fade.frame, fade)) _fade.frame = fade;
 }
