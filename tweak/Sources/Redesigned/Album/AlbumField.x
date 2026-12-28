@@ -101,7 +101,7 @@ static SGRArtworkField *fieldIn(UIView *page) {
         // Spotify's cover square is concealed on both pages this covers, so there is nothing left to tilt.
         @"ios-creativeworkcommons-cover-art-tilt-configuration-kit.album_playlist_and_podcast_pages_enabled": @NO,
     });
-    if (!SGRedesignedUI()) return;
+    if (!SGRedesignedUI() && !SGFlag(SGRKeyAlbumReplacement, YES)) return;
     %init;
     SGRequireClasses(@[
         @"_TtC28CreativeWorkPlatform_PageKit24CreativeWorkTemplateView",

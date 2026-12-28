@@ -113,7 +113,7 @@ static void logOnce(NSString *what) {
 %end
 
 %ctor {
-    if (!SGRedesignedUI()) return;
+    if (!SGRedesignedUI() && !SGFlag(SGRKeyAlbumReplacement, YES)) return;
     %init;
     SGRequireClasses(@[@"_TtC12Element_List18CollectionViewCell"]);
 }
