@@ -1,3 +1,4 @@
+#import "Core/SGCore.h"
 #import <UIKit/UIKit.h>
 #import <QuartzCore/QuartzCore.h>
 #import <objc/runtime.h>
@@ -102,6 +103,9 @@ static void SGUpdateChromaArtworkSheen(UIView *tiltView) {
 %end
 
 %ctor {
-    if (!objc_getClass("_TtC35CreativeWorkCommons_CoverArtTiltKit16CoverArtTiltView")) return;
+    if (!SGNativeUI()) return;
     %init;
+    SGRequireClasses(@[
+        @"_TtC35CreativeWorkCommons_CoverArtTiltKit16CoverArtTiltView",
+    ]);
 }
