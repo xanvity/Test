@@ -9,6 +9,7 @@
 // playing bar are outside it, and a shelf scrolling sideways has nothing to scroll down.
 #import "Core/SGCore.h"
 #import "Navbar.h"
+#import "Redesigned/Home/Home.h"
 #import "MinimizeStep.h"
 #import "Shared/Player/PlayerEvents.h"
 #import "Redesigned/NowPlayingBar/NowPlayingBar.h"
@@ -25,6 +26,7 @@ static BOOL inContainer(UIView *view) {
 
 static void scrolled(UIScrollView *scrollView) {
     if ((!scrollView.isTracking && !scrollView.isDecelerating) || scrollView == sg_other) return;
+    SGRHomeHeaderDidScroll(scrollView);
     // Nothing playing: the pill has nothing to show, so the bar is never minimized (one already minimized can come back).
     if (!SGRTabBarMinimized() && !SGRNowPlayingAvailable()) return;
     CGFloat offset = scrollView.contentOffset.y;

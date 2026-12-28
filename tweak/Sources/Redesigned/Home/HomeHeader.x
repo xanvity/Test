@@ -146,6 +146,50 @@ static void layoutHeader(UIViewController *page) {
     });
 }
 
+
+void SGRHomeHeaderDidScroll(UIScrollView *scrollView) {
+    if (!scrollView || (!scrollView.isTracking && !scrollView.isDecelerating)) return;
+    if (scrollView.bounds.size.height <= 0 ||
+        scrollView.contentSize.height <= scrollView.bounds.size.height + 32 ||
+        scrollView.contentSize.width > scrollView.bounds.size.width * 1.5) return;
+
+    UIViewController *page = nil;
+    for (UIResponder *responder = scrollView; responder; responder = responder.nextResponder) {
+        if ([NSStringFromClass(responder.class) isEqualToString:@"_TtC19Home_FunkisPageImpl20FunkisViewController"]) {
+            page = (UIViewController *)responder;
+            break;
+        }
+    }
+    UIView *pageView = page.viewIfLoaded;
+    if (!pageView) return;
+
+    // Do not walk Spotify's hierarchy on every scroll tick. Re-resolve only when this page's header changes.
+    if (!sg_header || ![sg_header isDescendantOfView:pageView] || !sg_stack || ![sg_stack isDescendantOfView:pageView]) {
+        layoutHeader(page);
+    }
+    UIView *header = sg_header;
+    UILabel *title = header ? objc_getAssociatedObject(header, &kTitleKey) : nil;
+    if (!title || ![title isDescendantOfView:header]) return;
+
+    CGFloat top = -scrollView.adjustedContentInset.top;
+    CGFloat distance = MAX(1, 72.0);
+    CGFloat progress = MIN(1, MAX(0, (scrollView.contentOffset.y - top) / distance));
+    if (UIAccessibilityIsReduceMotionEnabled()) progress = 0;
+
+    CGFloat scale = 1.0 - 0.12 * progress;
+    CGAffineTransform titleTransform = CGAffineTransformMakeTranslation(0, -7.0 * progress);
+    titleTransform = CGAffineTransformScale(titleTransform, scale, scale);
+    UIView *face = sg_face;
+    CGAffineTransform faceTransform = CGAffineTransformMakeScale(1.0 - 0.055 * progress, 1.0 - 0.055 * progress);
+
+    [CATransaction begin];
+    [CATransaction setDisableActions:YES];
+    title.transform = titleTransform;
+    title.alpha = 1.0 - 0.12 * progress;
+    if (face && face.window == header.window) face.transform = faceTransform;
+    [CATransaction commit];
+}
+
 void SGRHomeProfilePhotoPreferenceChanged(void) {
     SGRNavbarSetProfilePhotoVisible(sg_face);
 }
