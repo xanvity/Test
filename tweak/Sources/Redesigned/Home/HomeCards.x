@@ -24,10 +24,62 @@ static void roundCorners(UIView *view, CGFloat radius) {
     if (layer.cornerCurve != kCACornerCurveContinuous) layer.cornerCurve = kCACornerCurveContinuous;
 }
 
-static char kBackingKey;
+static char kBackingKey, kCardArtworkKey, kCardGlowKey;
 
 // Top picks' cards sit on a translucent glass card as a whole: the cover at its top, Spotify's text below.
 static const CGFloat kCardRadius = 26;
+
+// The lower edge of the cover softly lights the glass beneath the card's text.
+// Palette extraction is cached by SGRPalette and only requested when this card's image changes.
+static void tintCardBacking(UIView *card, UIView *back) {
+    UIView *holder = SGRFindByIdentifier(card, @"Encore.ImageView", &kImageKey);
+    UIImage *image = nil;
+    for (UIView *sub in holder.subviews) {
+        if ([sub isKindOfClass:UIImageView.class]) { image = ((UIImageView *)sub).image; break; }
+    }
+    if (!image.CGImage) return;
+
+    CAGradientLayer *glow = objc_getAssociatedObject(back, &kCardGlowKey);
+    UIView *content = [back isKindOfClass:UIVisualEffectView.class] ? ((UIVisualEffectView *)back).contentView : back;
+    if (!glow) {
+        glow = [CAGradientLayer layer];
+        glow.type = kCAGradientLayerRadial;
+        glow.startPoint = CGPointMake(0.50, 0.42);
+        glow.endPoint = CGPointMake(0.96, 1.0);
+        glow.locations = @[@0, @1];
+        glow.colors = @[(id)[UIColor colorWithWhite:1 alpha:0].CGColor, (id)[UIColor colorWithWhite:1 alpha:0].CGColor];
+        [content.layer insertSublayer:glow atIndex:0];
+        objc_setAssociatedObject(back, &kCardGlowKey, glow, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    if (!CGRectEqualToRect(glow.frame, content.bounds)) glow.frame = content.bounds;
+
+    if (objc_getAssociatedObject(card, &kCardArtworkKey) == image) return;
+    objc_setAssociatedObject(card, &kCardArtworkKey, image, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    __weak UIView *weakCard = card;
+    __weak UIView *weakBack = back;
+    [SGRPalette paletteForImage:image request:(SGRPaletteRequest){0} completion:^(SGRPalette *palette) {
+        UIView *strongCard = weakCard;
+        UIView *strongBack = weakBack;
+        if (!strongCard || !strongBack || objc_getAssociatedObject(strongCard, &kCardArtworkKey) != image ||
+            objc_getAssociatedObject(strongCard, &kBackingKey) != strongBack || !palette.edgeColor) return;
+        CAGradientLayer *layer = objc_getAssociatedObject(strongBack, &kCardGlowKey);
+        if (!layer) return;
+        UIColor *edge = [palette.edgeColor colorWithAlphaComponent:0.30];
+        NSArray *colors = @[(id)edge.CGColor, (id)[edge colorWithAlphaComponent:0].CGColor];
+        if (SGRReduceMotion() || !strongBack.window) {
+            layer.colors = colors;
+            return;
+        }
+        NSArray *from = layer.presentationLayer ? ((CAGradientLayer *)layer.presentationLayer).colors : layer.colors;
+        CABasicAnimation *change = [CABasicAnimation animationWithKeyPath:@"colors"];
+        change.fromValue = from;
+        change.toValue = colors;
+        change.duration = SGRCrossfade;
+        change.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseInEaseOut];
+        layer.colors = colors;
+        [layer addAnimation:change forKey:@"sgr.homeCardArtworkGlow"];
+    }];
+}
 
 static void backing(UIView *card, BOOL large) {
     UIView *back = objc_getAssociatedObject(card, &kBackingKey);
@@ -39,6 +91,7 @@ static void backing(UIView *card, BOOL large) {
     back.layer.borderWidth = 1.0 / MAX(1, UIScreen.mainScreen.scale);
     back.layer.borderColor = SGRHairline().CGColor;
     back.layer.cornerCurve = kCACornerCurveContinuous;
+    tintCardBacking(card, back);
 }
 
 // A large card's text sits a little in from the glass card's edges, rather than on them.
