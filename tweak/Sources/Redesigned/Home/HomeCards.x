@@ -37,9 +37,12 @@ static void tintCardBacking(UIView *card, UIView *back) {
     for (UIView *sub in holder.subviews) {
         if ([sub isKindOfClass:UIImageView.class]) { image = ((UIImageView *)sub).image; break; }
     }
-    if (!image.CGImage) return;
-
     CAGradientLayer *glow = objc_getAssociatedObject(back, &kCardGlowKey);
+    if (!image.CGImage) {
+        objc_setAssociatedObject(card, &kCardArtworkKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        if (glow) glow.colors = @[(id)[UIColor colorWithWhite:1 alpha:0].CGColor, (id)[UIColor colorWithWhite:1 alpha:0].CGColor];
+        return;
+    }
     UIView *content = [back isKindOfClass:UIVisualEffectView.class] ? ((UIVisualEffectView *)back).contentView : back;
     if (!glow) {
         glow = [CAGradientLayer layer];
