@@ -32,20 +32,13 @@ static const CGFloat kCardRadius = 26;
 static void backing(UIView *card, BOOL large) {
     UIView *back = objc_getAssociatedObject(card, &kBackingKey);
     if (!large) { back.hidden = YES; return; }
-    if (!back) {
-        back = [UIView new];
-        back.userInteractionEnabled = NO;
-        back.accessibilityElementsHidden = YES;
-        back.backgroundColor = [UIColor colorWithWhite:1 alpha:0.14];
-        back.layer.cornerCurve = kCACornerCurveContinuous;
-        back.layer.borderWidth = 1;
-        back.layer.borderColor = [UIColor colorWithWhite:1 alpha:0.14].CGColor;
-        objc_setAssociatedObject(card, &kBackingKey, back, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    }
-    if (back.superview != card) [card insertSubview:back atIndex:0];
-    back.hidden = NO;
-    if (!CGRectEqualToRect(back.frame, card.bounds)) back.frame = card.bounds;
-    if (back.layer.cornerRadius != kCardRadius) back.layer.cornerRadius = kCardRadius;
+
+    // Use the shared system material instead of a flat translucent UIView. Spotify's card remains
+    // the interactive control; this view is only its non-interactive visual backing.
+    back = SGRGlassRoundedInside(card, &kBackingKey, card.bounds.size, kCardRadius, NO);
+    back.layer.borderWidth = 1.0 / MAX(1, UIScreen.mainScreen.scale);
+    back.layer.borderColor = SGRHairline().CGColor;
+    back.layer.cornerCurve = kCACornerCurveContinuous;
 }
 
 // A large card's text sits a little in from the glass card's edges, rather than on them.
