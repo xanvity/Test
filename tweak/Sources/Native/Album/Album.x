@@ -1,6 +1,6 @@
 #import "Core/SGCore.h"
 #import "Album.h"
-#import "Redesigned/Album/Album.h"
+#import "Shared/Album/SGAlbumKeys.h"
 
 static NSString *const kTemplate = @"CreativeWorkPlatform.CreativeWorkTemplateView";
 

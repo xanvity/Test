@@ -1,6 +1,5 @@
 #import <UIKit/UIKit.h>
-
-#define SGRKeyAlbumReplacement @"spotifyglass.album.replacement"
+#import "Shared/Album/SGAlbumKeys.h"
 
 // Apple Music's animated cover at the top of an album (AlbumHeader.x); on until switched off.
 #define SGRKeyAnimatedCovers @"spotifyglass.redesign.animatedcovers"
