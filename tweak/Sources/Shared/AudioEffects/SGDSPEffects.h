@@ -62,3 +62,9 @@ typedef struct SGDSPLiveprog SGDSPLiveprog;
 SGDSPLiveprog *SGDSPLiveprogCreate(const char *script, double rate, char *error, size_t errorSize);
 void SGDSPLiveprogRun(void *liveprog, float *left, float *right, uint32_t frames);
 void SGDSPLiveprogFree(void *liveprog);
+
+// Slow, equal-power movement of the centre image across the stereo field.
+typedef struct SGDSP8D SGDSP8D;
+SGDSP8D *SGDSP8DCreate(double rate, double speedHz, double depthPercent);
+void SGDSP8DSet(SGDSP8D *motion, double speedHz, double depthPercent);
+void SGDSP8DRun(void *motion, float *left, float *right, uint32_t frames);

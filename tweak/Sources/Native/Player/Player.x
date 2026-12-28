@@ -42,6 +42,48 @@ static void glassBehindRoundButtons(UIViewController *unit) {
 #pragma mark - the cover behind the player
 
 static char kBackdropKey;
+static char kChromaAuraKey;
+
+// A restrained, slow-moving color field adds depth to the existing Spotify artwork
+// backdrop without replacing the native player or intercepting its gestures.
+static void applyChromaAura(UIView *backdrop) {
+    if (!backdrop) return;
+
+    CAGradientLayer *aura = objc_getAssociatedObject(backdrop, &kChromaAuraKey);
+    if (!aura) {
+        aura = [CAGradientLayer layer];
+        aura.colors = @[
+            (id)[UIColor colorWithRed:0.10 green:0.72 blue:0.96 alpha:0.72].CGColor,
+            (id)[UIColor colorWithRed:0.42 green:0.30 blue:0.96 alpha:0.62].CGColor,
+            (id)[UIColor colorWithRed:0.96 green:0.28 blue:0.66 alpha:0.54].CGColor
+        ];
+        aura.locations = @[@0.0, @0.52, @1.0];
+        aura.startPoint = CGPointMake(0.0, 0.15);
+        aura.endPoint = CGPointMake(1.0, 0.85);
+        aura.opacity = 0.18;
+        aura.actions = @{
+            @"bounds": NSNull.null,
+            @"position": NSNull.null,
+            @"transform": NSNull.null,
+            @"opacity": NSNull.null
+        };
+
+        CABasicAnimation *drift = [CABasicAnimation animationWithKeyPath:@"transform.rotation.z"];
+        drift.fromValue = @(-0.075);
+        drift.toValue = @(0.075);
+        drift.duration = 24.0;
+        drift.autoreverses = YES;
+        drift.repeatCount = HUGE_VALF;
+        drift.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseInEaseOut];
+        [aura addAnimation:drift forKey:@"taurus.chroma.drift"];
+
+        objc_setAssociatedObject(backdrop, &kChromaAuraKey, aura, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+
+    aura.frame = backdrop.bounds;
+    aura.cornerRadius = backdrop.layer.cornerRadius;
+    if (aura.superlayer != backdrop.layer) [backdrop.layer addSublayer:aura];
+}
 
 static UIImage *sg_cover;       // the cover the backdrop stands on, compared by pointer
 static UIImage *sg_coverSmall;
@@ -96,6 +138,7 @@ static UIView *backdropIn(UIView *plane) {
     if (!plane || plane.bounds.size.height < 200) return;
     sg_npvBackdropRoot = plane;
     UIView *backdrop = backdropIn(plane);
+    applyChromaAura(backdrop);
     for (UIView *sub in plane.subviews) {
         if (sub != backdrop) SGStripBackgrounds(sub);
     }

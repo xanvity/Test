@@ -455,7 +455,7 @@ static void applyPage(UIView *page) {
 %end
 
 %ctor {
-    if (!SGRedesignedUI()) return;
+    if (!SGRedesignedUI() && !SGFlag(SGRKeyAlbumReplacement, YES)) return;
     %init;
     SGRequireClasses(@[
         @"_TtC28CreativeWorkPlatform_PageKit24CreativeWorkTemplateView",

@@ -143,6 +143,10 @@ static NSArray<SGDSPEffect *> *effects(void) {
         effect(SGKeyDSPCrossfeed, @"Crossfeed", @"Softer stereo on headphones", @"ear", @[
             choice(@"Preset", SGKeyDSPCrossfeedMode, SGDSPCrossfeedModeNames()),
         ]),
+        effect(SGKeyDSP8D, @"8D Audio", @"Slow, moving stereo motion for headphones", @"waveform.path", @[
+            slider(@"Speed", SGKeyDSP8DSpeed, @" Hz"),
+            slider(@"Depth", SGKeyDSP8DDepth, @"%"),
+        ]),
         effect(SGKeyDSPTube, @"Analog modelling", @"Tube amplifier warmth", @"flame", @[
             slider(@"Drive", SGKeyDSPTubeDrive, @" dB"),
         ]),

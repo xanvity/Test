@@ -1,5 +1,6 @@
 #import "Core/SGCore.h"
 #import "Album.h"
+#import "Redesigned/Album/Album.h"
 
 static NSString *const kTemplate = @"CreativeWorkPlatform.CreativeWorkTemplateView";
 
@@ -177,7 +178,7 @@ static BOOL collapsed(UICollectionViewCell *cell, NSIndexPath *path) {
 %end
 
 %ctor {
-    if (!SGNativeUI()) return;
+    if (!SGNativeUI() || SGFlag(SGRKeyAlbumReplacement, YES)) return;
     %init;
     SGRequireClasses(@[
         @"_TtC28CreativeWorkPlatform_PageKit24CreativeWorkTemplateView",

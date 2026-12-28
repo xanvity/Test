@@ -13,6 +13,7 @@ static const double kLowest = 50, kHighest = 14000;
 static FFTSetup sg_setup;
 static float sg_window[kSize];
 static atomic_bool sg_prepared;
+static atomic_bool sg_enabled;
 
 // The render thread's own.
 static float sg_ring[kSize], sg_windowed[kSize], sg_real[kHalf], sg_imag[kHalf], sg_power[kHalf];
@@ -98,4 +99,13 @@ uint64_t SGRSpectrumRead(float levels[SGRSpectrumBands]) {
         levels[band] = atomic_load_explicit(&sg_levels[band], memory_order_relaxed);
     }
     return generation;
+}
+
+void SGRSpectrumSetEnabled(int enabled) {
+    if (enabled) SGRSpectrumPrepare();
+    atomic_store_explicit(&sg_enabled, enabled != 0, memory_order_release);
+}
+
+int SGRSpectrumEnabled(void) {
+    return atomic_load_explicit(&sg_enabled, memory_order_acquire) ? 1 : 0;
 }

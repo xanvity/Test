@@ -46,7 +46,7 @@ static NSArray<NSString *> *backgroundNotes(void) {
         @"The cover's colors, drifting slowly.",
         @"The cover itself, blurred and slowly turning. It rests while a song is paused.",
         @"The song's Canvas or the album's moving cover, else Fluid. The player's ⋯ menu switches between all six backgrounds.",
-        @"The song's sound as gentle hills in the cover's colors, over Fluid held still. They settle while a song is paused.",
+        @"The song's sound as a live Metal aurora, colored by the cover and rendered on the GPU. It settles while a song is paused.",
         @"The cover fades into progressively stronger blur over a dark tint sampled from its lower edge.",
     ];
 }

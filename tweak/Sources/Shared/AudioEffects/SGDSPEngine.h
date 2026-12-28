@@ -33,6 +33,7 @@ void SGDSPEngineSetStereoWide(SGDSPEngine *engine, bool on, double levelPercent)
 // preset: an index of SGDSPCrossfeedPresetCount, lightest first.
 void SGDSPEngineSetCrossfeed(SGDSPEngine *engine, bool on, int preset);
 void SGDSPEngineSetTube(SGDSPEngine *engine, bool on, double driveDB);
+void SGDSPEngineSet8D(SGDSPEngine *engine, bool on, double speedHz, double depthPercent);
 
 bool SGDSPEngineSetGraphicEq(SGDSPEngine *engine, bool on, const char *nodes, char *error, size_t errorSize);
 // An impulse response file (.wav, .irs, .flac) read at the engine's rate. mode: SGDSPImpulseMode.

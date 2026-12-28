@@ -8,7 +8,69 @@ static const CGFloat kIconSize = 24;
 static const CGFloat kIconTop = 12.5;
 static const CGFloat kLabelTop = 35;
 static const CGFloat kLabelHeight = 14;
-static char kCustomKey, kOrderKey;
+static char kCustomKey, kOrderKey, kChromaSurfaceKey;
+
+static void applyChromaSurface(UIView *tabBar) {
+    if (!tabBar || CGRectIsEmpty(tabBar.bounds)) return;
+
+    UIView *surface = objc_getAssociatedObject(tabBar, &kChromaSurfaceKey);
+    if (!surface) {
+        surface = [UIView new];
+        surface.userInteractionEnabled = NO;
+        surface.backgroundColor = [UIColor colorWithWhite:0.025 alpha:0.42];
+        surface.layer.cornerCurve = kCACornerCurveContinuous;
+        surface.layer.borderWidth = 0.7;
+        surface.layer.borderColor = [UIColor colorWithWhite:1 alpha:0.13].CGColor;
+        surface.layer.shadowColor = UIColor.blackColor.CGColor;
+        surface.layer.shadowOpacity = 0.30;
+        surface.layer.shadowRadius = 18;
+        surface.layer.shadowOffset = CGSizeMake(0, 7);
+
+        UIVisualEffectView *glass = [[UIVisualEffectView alloc]
+            initWithEffect:[UIBlurEffect effectWithStyle:UIBlurEffectStyleSystemUltraThinMaterialDark]];
+        glass.frame = surface.bounds;
+        glass.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+        glass.userInteractionEnabled = NO;
+        glass.clipsToBounds = YES;
+        glass.layer.cornerCurve = kCACornerCurveContinuous;
+        [surface addSubview:glass];
+
+        CAGradientLayer *rim = [CAGradientLayer layer];
+        rim.colors = @[
+            (id)[UIColor colorWithRed:0.20 green:0.82 blue:1 alpha:0.52].CGColor,
+            (id)[UIColor colorWithRed:0.52 green:0.42 blue:1 alpha:0.42].CGColor,
+            (id)[UIColor colorWithRed:1 green:0.40 blue:0.72 alpha:0.48].CGColor,
+            (id)[UIColor colorWithRed:0.20 green:0.82 blue:1 alpha:0.52].CGColor
+        ];
+        rim.startPoint = CGPointMake(0, 0.5);
+        rim.endPoint = CGPointMake(1, 0.5);
+        rim.opacity = 0.62;
+        CAShapeLayer *stroke = [CAShapeLayer layer];
+        stroke.fillColor = UIColor.clearColor.CGColor;
+        stroke.strokeColor = UIColor.whiteColor.CGColor;
+        stroke.lineWidth = 1.0;
+        rim.mask = stroke;
+        [surface.layer addSublayer:rim];
+        objc_setAssociatedObject(tabBar, &kChromaSurfaceKey, surface, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+
+    CGFloat height = MIN(64.0, MAX(52.0, CGRectGetHeight(tabBar.bounds) - 16.0));
+    CGFloat width = MAX(0.0, CGRectGetWidth(tabBar.bounds) - 24.0);
+    surface.frame = CGRectMake(12.0, CGRectGetHeight(tabBar.bounds) - height - 8.0, width, height);
+    surface.layer.cornerRadius = height * 0.5;
+
+    UIView *glass = surface.subviews.firstObject;
+    glass.frame = surface.bounds;
+    glass.layer.cornerRadius = height * 0.5;
+
+    CAGradientLayer *rim = (CAGradientLayer *)surface.layer.sublayers.lastObject;
+    rim.frame = surface.bounds;
+    CAShapeLayer *stroke = (CAShapeLayer *)rim.mask;
+    stroke.frame = rim.bounds;
+    stroke.path = [UIBezierPath bezierPathWithRoundedRect:CGRectInset(rim.bounds, 0.7, 0.7)
+                                            cornerRadius:height * 0.5].CGPath;
+    if (surface.superview != tabBar) [tabBar insertSubview:surface atIndex:0];
+}
 
 static CGRect sg_iconBox = {{0, kIconTop}, {kIconSize, kIconSize}};
 static CGRect sg_labelBox = {{0, kLabelTop}, {0, kLabelHeight}};
@@ -140,6 +202,7 @@ void SGComposeTabBar(UIView *tabBar) {
     UIStackView *stack = SGRowIn(tabBar);
     if (!stack) return;
     sg_navbarRoot = tabBar;
+    applyChromaSurface(tabBar);
 
     NSMutableDictionary<NSString *, UIView *> *stockViews = [NSMutableDictionary dictionary];
     for (UIView *item in stack.arrangedSubviews) {

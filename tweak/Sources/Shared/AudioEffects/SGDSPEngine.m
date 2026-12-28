@@ -17,7 +17,7 @@ enum { kRing = 4 * kSGDSPEngineBlock };
 
 typedef enum {
     SlotBass, SlotEqualizer, SlotGraphicEq, SlotDDC, SlotCompander, SlotTube, SlotLiveprog, SlotWide, SlotCrossfeed,
-    SlotConvolver, SlotReverb, SlotCount,
+    SlotConvolver, SlotReverb, Slot8D, SlotCount,
 } Slot;
 
 static void runConvolver(void *state, float *left, float *right, uint32_t frames) {
@@ -43,6 +43,7 @@ static const struct {
     [SlotCrossfeed] = {SGDSPCrossfeedRun, free},
     [SlotConvolver] = {runConvolver, freeConvolver},
     [SlotReverb] = {SGDSPReverbRun, SGDSPReverbFree},
+    [Slot8D] = {SGDSP8DRun, free},
 };
 
 typedef struct {
@@ -451,6 +452,20 @@ void SGDSPEngineSetTube(SGDSPEngine *engine, bool on, double driveDB) {
         return;
     }
     install(engine, SlotTube, SGDSPTubeCreate(engine->rate, driveDB));
+}
+
+void SGDSPEngineSet8D(SGDSPEngine *engine, bool on, double speedHz, double depthPercent) {
+    if (!on) {
+        install(engine, Slot8D, NULL);
+        return;
+    }
+    SGDSP8D *motion = running(engine, Slot8D);
+    if (motion) {
+        SGDSP8DSet(motion, speedHz, depthPercent);
+        done(engine);
+        return;
+    }
+    install(engine, Slot8D, SGDSP8DCreate(engine->rate, speedHz, depthPercent));
 }
 
 #pragma mark - effects that read something

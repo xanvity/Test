@@ -26,6 +26,7 @@
 #import "Redesigned/NowPlayingBar/NowPlayingBar.h"
 #import "Redesigned/Player/Player.h"
 #import "Redesigned/Kit/SGRAccent.h"
+#import "Redesigned/Album/Album.h"
 
 NSString *const SGRedesignedUIInfo = @"Taurus's redesigned look, leaning towards Apple Music's style. It is not compatible with the legacy look's settings.\n\nThe legacy look gives you more freedom, yet still looks like Spotify.";
 NSNotificationName const SGSidebarBadgeTextDidChangeNotification = @"spotifyglass.sidebarBadgeTextDidChange";
@@ -104,6 +105,9 @@ UIViewController *SGAppearanceSettingsPage(void) {
             [rows addObjectsFromArray:SGRHomeGradientRows()];
         } else {
             [rows addObjectsFromArray:SGNativeAppearanceRows()];
+            SGModRow *albumReplacement = SGOptionRow(@"Chroma album page", @"Use the full-bleed album page while keeping Spotify's other screens native", SGRKeyAlbumReplacement);
+            albumReplacement.changed = ^(BOOL on) { offerRestart(on); };
+            [rows addObject:SGWithSymbol(albumReplacement, @"square.stack.3d.up")];
         }
         [rows addObjectsFromArray:SGAppFontRows()];
     }
