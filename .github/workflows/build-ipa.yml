@@ -22,7 +22,7 @@ env:
 jobs:
   build:
     name: Build Taurus X Chroma
-    runs-on: macos-latest
+    runs-on: macos-13
     timeout-minutes: 60
     steps:
       - name: Checkout Taurus X Chroma
