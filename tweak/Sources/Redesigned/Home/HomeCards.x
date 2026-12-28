@@ -2,6 +2,73 @@
 #import "Redesigned/Kit/SGRKit.h"
 #import "Home.h"
 
+static char kParallaxImageKey, kParallaxBaseTransformKey;
+static NSHashTable<UIView *> *parallaxCards(void) {
+    static NSHashTable<UIView *> *cards;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{ cards = [NSHashTable weakObjectsHashTable]; });
+    return cards;
+}
+
+static UIImageView *coverImageView(UIView *card) {
+    UIView *holder = SGRFindByIdentifier(card, @"Encore.ImageView", &kImageKey);
+    for (UIView *sub in holder.subviews) {
+        if ([sub isKindOfClass:UIImageView.class]) return (UIImageView *)sub;
+    }
+    return nil;
+}
+
+static void registerParallaxCard(UIView *card, UIView *holder, UIImageView *image) {
+    if (!card || !holder || !image) return;
+    if (!objc_getAssociatedObject(image, &kParallaxBaseTransformKey)) {
+        objc_setAssociatedObject(image, &kParallaxBaseTransformKey,
+                                 [NSValue valueWithCGAffineTransform:image.transform], OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    objc_setAssociatedObject(card, &kParallaxImageKey, image, OBJC_ASSOCIATION_ASSIGN);
+    if (!holder.layer.masksToBounds) holder.layer.masksToBounds = YES;
+    [parallaxCards() addObject:card];
+}
+
+// The image moves a few points against the feed's scroll direction, while the card itself stays put.
+// A tiny overscan prevents the image edges showing through the clipped cover.
+void SGRHomeArtworkDidScroll(UIScrollView *scrollView) {
+    if (!scrollView || (!scrollView.isTracking && !scrollView.isDecelerating) ||
+        scrollView.bounds.size.height <= 0 ||
+        scrollView.contentSize.height <= scrollView.bounds.size.height + 32 ||
+        scrollView.contentSize.width > scrollView.bounds.size.width * 1.5 ||
+        UIAccessibilityIsReduceMotionEnabled()) return;
+
+    BOOL isHome = NO;
+    for (UIResponder *responder = scrollView; responder; responder = responder.nextResponder) {
+        if ([NSStringFromClass(responder.class) isEqualToString:@"_TtC19Home_FunkisPageImpl20FunkisViewController"]) {
+            isHome = YES;
+            break;
+        }
+    }
+    if (!isHome) return;
+
+    CGFloat midpoint = CGRectGetMidY(scrollView.bounds);
+    CGFloat halfHeight = MAX(1, scrollView.bounds.size.height / 2);
+    [CATransaction begin];
+    [CATransaction setDisableActions:YES];
+    for (UIView *card in parallaxCards()) {
+        if (!card || !card.window || ![card isDescendantOfView:scrollView]) continue;
+        UIImageView *image = objc_getAssociatedObject(card, &kParallaxImageKey);
+        NSValue *saved = image ? objc_getAssociatedObject(image, &kParallaxBaseTransformKey) : nil;
+        if (!image || !saved || !image.image.CGImage) continue;
+
+        CGRect frame = [card convertRect:card.bounds toView:scrollView];
+        CGFloat position = (CGRectGetMidY(frame) - midpoint) / halfHeight;
+        CGFloat visibility = MIN(1, MAX(-1, position));
+        CGFloat offset = -visibility * 5.0;
+        CGAffineTransform base = saved.CGAffineTransformValue;
+        CGAffineTransform transform = CGAffineTransformScale(base, 1.045, 1.045);
+        transform = CGAffineTransformTranslate(transform, 0, offset);
+        if (!CGAffineTransformEqualToTransform(image.transform, transform)) image.transform = transform;
+    }
+    [CATransaction commit];
+}
+
 // Below this a card's picture is a glyph or a placeholder, not a cover.
 static const CGFloat kCoverMinWidth = 80;
 
@@ -116,13 +183,16 @@ static void roundCover(UIView *card) {
     BOOL large = glass && SGRHomeShelfIsLarge(card);
     if (glass) backing(card, large);
     if (glass) centerText(card, holder, large);
+    UIImageView *cover = nil;
     for (UIView *sub in holder.subviews) {
         if (![sub isKindOfClass:UIImageView.class]) continue;
+        cover = (UIImageView *)sub;
         roundCorners(sub, large ? kCardRadius : SGRRadiusCover);
         CACornerMask corners = large ? (kCALayerMinXMinYCorner | kCALayerMaxXMinYCorner) : (kCALayerMinXMinYCorner | kCALayerMaxXMinYCorner | kCALayerMinXMaxYCorner | kCALayerMaxXMaxYCorner);
         if (sub.layer.maskedCorners != corners) sub.layer.maskedCorners = corners;
         if (!sub.layer.masksToBounds) sub.layer.masksToBounds = YES;
     }
+    registerParallaxCard(card, holder, cover);
 }
 
 static void calmDJ(UIView *card) {

@@ -51,6 +51,7 @@ void SGRHomeProfilePhotoPreferenceChanged(void);
 
 // Called by the shared tab-page scroll observer; only the Home controller's primary vertical feed is accepted.
 void SGRHomeHeaderDidScroll(UIScrollView *scrollView);
+void SGRHomeArtworkDidScroll(UIScrollView *scrollView);
 
 // Whether the view sits in the shelf HomeTopPicks.x draws large (a card of it, or its cell).
 BOOL SGRHomeShelfIsLarge(UIView *view);

@@ -27,6 +27,7 @@ static BOOL inContainer(UIView *view) {
 static void scrolled(UIScrollView *scrollView) {
     if ((!scrollView.isTracking && !scrollView.isDecelerating) || scrollView == sg_other) return;
     SGRHomeHeaderDidScroll(scrollView);
+    SGRHomeArtworkDidScroll(scrollView);
     // Nothing playing: the pill has nothing to show, so the bar is never minimized (one already minimized can come back).
     if (!SGRTabBarMinimized() && !SGRNowPlayingAvailable()) return;
     CGFloat offset = scrollView.contentOffset.y;
