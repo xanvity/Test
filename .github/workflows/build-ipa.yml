@@ -13,10 +13,6 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: chroma-ipa-${{ github.ref }}
-  cancel-in-progress: true
-
 env:
   THEOS: ${{ github.workspace }}/theos
   IPA_URL: https://files.catbox.moe/qa5eyg.ipa
@@ -26,7 +22,7 @@ env:
 jobs:
   build:
     name: Build Taurus X Chroma
-    runs-on: macos-14
+    runs-on: macos-latest
     timeout-minutes: 60
     steps:
       - name: Checkout Taurus X Chroma
