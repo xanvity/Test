@@ -234,6 +234,7 @@ static void allOff(SGDSPEngine *engine) {
     SGDSPEngineSetReverb(engine, false, 5, 100);
     SGDSPEngineSetStereoWide(engine, false, 60);
     SGDSPEngineSetCrossfeed(engine, false, 2);
+    SGDSPEngineSet8D(engine, false, 0.12, 75);
     SGDSPEngineSetTube(engine, false, 2);
 }
 
@@ -852,6 +853,38 @@ static void checkCrossfeed(void) {
     CHECK(feeds[0] < feeds[1] && feeds[1] < feeds[2], "the presets run lightest to strongest");
 }
 
+static void check8D(void) {
+    printf("\\n8D audio\\n");
+    SGDSPEngine *engine = SGDSPEngineCreate(kRate);
+    allOff(engine);
+
+    Audio flat = tone(440, 0.25, 2, kRate, false);
+    SGDSPEngineSet8D(engine, true, 0.12, 0);
+    Audio unchanged = copyAudio(flat);
+    run(engine, unchanged, kPatternMixed);
+    float largest = 0;
+    size_t differ = delayedDifferences(flat, unchanged, &largest);
+    CHECK(differ == 0, "zero depth leaves the stereo signal unchanged (%zu differing samples)", differ);
+    freeAudio(flat);
+    freeAudio(unchanged);
+    SGDSPEngineFree(engine);
+
+    engine = SGDSPEngineCreate(kRate);
+    allOff(engine);
+    SGDSPEngineSet8D(engine, true, 0.12, 100);
+    Audio moving = tone(440, 0.25, 8, kRate, false);
+    run(engine, moving, kPatternOdd);
+    double rightEarly = toneLevel(moving.right + 72000, 48000, 440, kRate);
+    double leftEarly = toneLevel(moving.left + 72000, 48000, 440, kRate);
+    double leftLate = toneLevel(moving.left + 264000, 48000, 440, kRate);
+    double rightLate = toneLevel(moving.right + 264000, 48000, 440, kRate);
+    CHECK(rightEarly - leftEarly > 6 && leftLate - rightLate > 6,
+          "the centre image travels right then left (early R-L %.1f dB, late L-R %.1f dB)",
+          rightEarly - leftEarly, leftLate - rightLate);
+    freeAudio(moving);
+    SGDSPEngineFree(engine);
+}
+
 static void checkTube(void) {
     printf("\nanalog modelling\n");
     SGDSPEngine *engine = SGDSPEngineCreate(kRate);
@@ -1234,6 +1267,7 @@ int main(int argc, const char *argv[]) {
             checkReverb();
             checkWide();
             checkCrossfeed();
+            check8D();
             checkTube();
             checkCompander();
             checkCrossfades();
