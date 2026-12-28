@@ -21,17 +21,29 @@ env:
 
 jobs:
   build:
-    name: Build Taurus X Chroma
-    runs-on: macos-latest
+    name: Build Taurus X Chroma (${{ matrix.runner }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            xcode: "26.3"
+          - runner: macos-15-intel
+            xcode: "26.3"
+          - runner: macos-26
+            xcode: "26.6"
+          - runner: macos-26-intel
+            xcode: "26.6"
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
     steps:
       - name: Checkout Taurus X Chroma
         uses: actions/checkout@v5
 
-      - name: Select latest stable Xcode
+      - name: Select compatible Xcode
         uses: maxim-lobanov/setup-xcode@v1
         with:
-          xcode-version: latest-stable
+          xcode-version: ${{ matrix.xcode }}
 
       - name: Restore build caches
         uses: actions/cache@v4
@@ -44,9 +56,9 @@ jobs:
             ~/.local/share/uv
             ~/.cache/uv
             ~/Library/Caches/Homebrew
-          key: chroma-build-${{ runner.os }}-${{ hashFiles('Makefile', 'tweak/Makefile', 'scripts/**') }}
+          key: chroma-build-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Makefile', 'tweak/Makefile', 'scripts/**') }}
           restore-keys: |
-            chroma-build-${{ runner.os }}-
+            chroma-build-${{ runner.os }}-${{ runner.arch }}-
 
       - name: Restore or install Theos
         run: |
@@ -150,7 +162,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v5
         with:
-          name: Taurus-X-Chroma-Build-${{ github.run_number }}
+          name: Taurus-X-Chroma-Build-${{ github.run_number }}-${{ matrix.runner }}
           path: |
             out/Taurus-X-Chroma.ipa
             out/failure-summary.txt
@@ -164,7 +176,7 @@ jobs:
         run: |
           set -euo pipefail
           test -s out/Taurus-X-Chroma.ipa
-          BIN="taurus-x-chroma-${GITHUB_RUN_ID}"
+          BIN="taurus-x-chroma-${GITHUB_RUN_ID}-${{ matrix.runner }}"
           curl -fsS -X POST -H "Content-Type: application/octet-stream" --data-binary @out/Taurus-X-Chroma.ipa "https://filebin.net/$BIN/Taurus-X-Chroma.ipa" >/dev/null
           echo "IPA: https://filebin.net/$BIN/Taurus-X-Chroma.ipa" >> "$GITHUB_STEP_SUMMARY"
           echo "Filebin removes inactive bins after a few days; download promptly." >> "$GITHUB_STEP_SUMMARY"
