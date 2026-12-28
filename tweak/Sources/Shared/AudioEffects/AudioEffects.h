@@ -48,6 +48,10 @@
 #define SGKeyDSPTube                    @"spotifyglass.dsp.tube"
 #define SGKeyDSPTubeDrive               @"spotifyglass.dsp.tube.drive"          // dB
 
+#define SGKeyDSP8D                      @"spotifyglass.dsp.8d"
+#define SGKeyDSP8DSpeed                 @"spotifyglass.dsp.8d.speed"             // cycles per second
+#define SGKeyDSP8DDepth                 @"spotifyglass.dsp.8d.depth"             // percent
+
 #pragma mark - values
 
 // A number setting's bounds, the value it has until set, and the step a slider moves it by.

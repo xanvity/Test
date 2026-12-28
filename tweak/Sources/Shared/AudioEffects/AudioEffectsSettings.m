@@ -26,6 +26,8 @@ static const SGDSPNumberKey kNumbers[] = {
     {SGKeyDSPStereoWideLevel,   {0, 100, 60, 1}},
     {SGKeyDSPCrossfeedMode,     {0, 2, 2, 1}},     // libbs2b's own default
     {SGKeyDSPTubeDrive,         {0, 18, 4, 0.5}},
+    {SGKeyDSP8DSpeed,            {0.05, 0.5, 0.12, 0.01}},
+    {SGKeyDSP8DDepth,            {0, 100, 75, 5}},
 };
 
 static NSDictionary<NSString *, NSString *> *stringDefaults(void) {
@@ -47,7 +49,7 @@ static NSDictionary<NSString *, NSString *> *stringDefaults(void) {
 // The switches of the effects, each the prefix of its own keys' names.
 static NSArray<NSString *> *effectSwitches(void) {
     return @[SGKeyDSPCompander, SGKeyDSPBass, SGKeyDSPEqualizer, SGKeyDSPGraphicEq, SGKeyDSPConvolver, SGKeyDSPDDC,
-             SGKeyDSPLiveprog, SGKeyDSPReverb, SGKeyDSPStereoWide, SGKeyDSPCrossfeed, SGKeyDSPTube];
+             SGKeyDSPLiveprog, SGKeyDSPReverb, SGKeyDSPStereoWide, SGKeyDSPCrossfeed, SGKeyDSP8D, SGKeyDSPTube];
 }
 
 NSString *SGDSPEffectOf(NSString *key) {

@@ -17,7 +17,7 @@ enum { kScratchFrames = 4096 };
 // The switches of the effects, in the order they are set when everything is.
 static NSArray<NSString *> *effectSwitches(void) {
     return @[SGKeyDSPCompander, SGKeyDSPBass, SGKeyDSPEqualizer, SGKeyDSPGraphicEq, SGKeyDSPConvolver, SGKeyDSPDDC,
-             SGKeyDSPLiveprog, SGKeyDSPReverb, SGKeyDSPStereoWide, SGKeyDSPCrossfeed, SGKeyDSPTube];
+             SGKeyDSPLiveprog, SGKeyDSPReverb, SGKeyDSPStereoWide, SGKeyDSPCrossfeed, SGKeyDSP8D, SGKeyDSPTube];
 }
 
 #pragma mark - shared between the threads
@@ -345,6 +345,11 @@ static void applyEffect(SGDSPEngine *engine, NSString *effect) {
     } else if ([effect isEqualToString:SGKeyDSPCrossfeed]) {
         SGDSPEngineSetCrossfeed(engine, on, (int)SGDSPNumber(SGKeyDSPCrossfeedMode));
         what = [NSString stringWithFormat:@"crossfeed %@, %@", onOff(on), choice(SGDSPCrossfeedModeNames(), SGKeyDSPCrossfeedMode)];
+    } else if ([effect isEqualToString:SGKeyDSP8D]) {
+        double speed = SGDSPNumber(SGKeyDSP8DSpeed);
+        double depth = SGDSPNumber(SGKeyDSP8DDepth);
+        SGDSPEngineSet8D(engine, on, speed, depth);
+        what = [NSString stringWithFormat:@"8D audio %@, %.2f Hz, %.0f%% depth", onOff(on), speed, depth];
     } else if ([effect isEqualToString:SGKeyDSPTube]) {
         double drive = SGDSPNumber(SGKeyDSPTubeDrive);
         SGDSPEngineSetTube(engine, on, drive);
