@@ -24,7 +24,7 @@ static void registerParallaxCard(UIView *card, UIView *holder, UIImageView *imag
         objc_setAssociatedObject(image, &kParallaxBaseTransformKey,
                                  [NSValue valueWithCGAffineTransform:image.transform], OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
-    objc_setAssociatedObject(card, &kParallaxImageKey, image, OBJC_ASSOCIATION_ASSIGN);
+    objc_setAssociatedObject(card, &kParallaxImageKey, image, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     if (!holder.layer.masksToBounds) holder.layer.masksToBounds = YES;
     [parallaxCards() addObject:card];
 }
@@ -35,8 +35,8 @@ void SGRHomeArtworkDidScroll(UIScrollView *scrollView) {
     if (!scrollView || (!scrollView.isTracking && !scrollView.isDecelerating) ||
         scrollView.bounds.size.height <= 0 ||
         scrollView.contentSize.height <= scrollView.bounds.size.height + 32 ||
-        scrollView.contentSize.width > scrollView.bounds.size.width * 1.5 ||
-        UIAccessibilityIsReduceMotionEnabled()) return;
+        scrollView.contentSize.width > scrollView.bounds.size.width * 1.5) return;
+    BOOL reduceMotion = UIAccessibilityIsReduceMotionEnabled();
 
     BOOL isHome = NO;
     for (UIResponder *responder = scrollView; responder; responder = responder.nextResponder) {
@@ -59,11 +59,14 @@ void SGRHomeArtworkDidScroll(UIScrollView *scrollView) {
 
         CGRect frame = [card convertRect:card.bounds toView:scrollView];
         CGFloat position = (CGRectGetMidY(frame) - midpoint) / halfHeight;
-        CGFloat visibility = MIN(1, MAX(-1, position));
-        CGFloat offset = -visibility * 5.0;
         CGAffineTransform base = saved.CGAffineTransformValue;
-        CGAffineTransform transform = CGAffineTransformScale(base, 1.045, 1.045);
-        transform = CGAffineTransformTranslate(transform, 0, offset);
+        CGAffineTransform transform = base;
+        if (!reduceMotion) {
+            CGFloat visibility = MIN(1, MAX(-1, position));
+            CGFloat offset = -visibility * 5.0;
+            transform = CGAffineTransformScale(base, 1.045, 1.045);
+            transform = CGAffineTransformTranslate(transform, 0, offset);
+        }
         if (!CGAffineTransformEqualToTransform(image.transform, transform)) image.transform = transform;
     }
     [CATransaction commit];
