@@ -62,7 +62,7 @@ SGRPlayerBackgroundKind SGRPlayerAnimatedFallback(void) {
 }
 
 NSArray<NSString *> *SGRPlayerBackgroundNames(void) {
-    return @[@"Still", @"Colors", @"Fluid", @"Animated", @"Visualiser", @"Fill"];
+    return @[@"Still", @"Colors", @"Fluid", @"Animated", @"Shader", @"Fill"];
 }
 
 void SGRPlayerApplyBackgroundToField(SGRArtworkField *field, SGRPlayerBackgroundKind kind) {

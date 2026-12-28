@@ -30,6 +30,7 @@
 #import "Shared/Player/SpeedPitch.h"
 #import "Player.h"
 #import "SGRSpectrum.h"
+#import "SGRMetalShaderView.h"
 
 enum { kBands = SGRSpectrumBands, kPoints = 2 * kBands - 1 };
 // The loudness a band is drawn against: the loudest band of late at the top, kRange dB under it at the floor,
@@ -57,10 +58,10 @@ static void needReader(BOOL need) {
     if (need) {
         if (sg_readers++ == 0) {
             SGRSpectrumPrepare();
-            /* no audio reader */
+            SGRSpectrumSetEnabled(YES);
         }
     } else if (sg_readers && --sg_readers == 0) {
-        /* no audio reader */
+        SGRSpectrumSetEnabled(NO);
     }
 }
 
@@ -86,7 +87,9 @@ static NSDictionary *noActions(void) {
 @end
 
 @implementation SGRVisualiserView {
-    UIView *_content;   // the hills, faded in and out as one
+    UIView *_content;
+    SGRMetalShaderView *_metalView;
+    NSArray<UIColor *> *_colors;
     CAGradientLayer *_backFill, *_frontFill;
     CAShapeLayer *_backShape, *_frontShape;
     UIVisualEffectView *_lyricsBlur;
@@ -147,6 +150,11 @@ static CAGradientLayer *fill(CAShapeLayer *shape) {
     _frontFill = fill(_frontShape);
     [_content.layer addSublayer:_frontFill];
     [self addSubview:_content];
+    _metalView = [[SGRMetalShaderView alloc] initWithFrame:frame];
+    _metalView.hidden = !_metalView.ready;
+    _backFill.hidden = _metalView.ready;
+    _frontFill.hidden = _metalView.ready;
+    [_content addSubview:_metalView];
     _lyricsBlur = [[UIVisualEffectView alloc] initWithEffect:nil];
     _lyricsBlur.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
     [self addSubview:_lyricsBlur];
@@ -184,6 +192,7 @@ static CAGradientLayer *fill(CAShapeLayer *shape) {
 // lower half under its upper.
 - (void)applyColors:(NSArray<UIColor *> *)colors {
     if (colors.count < 5) return;
+    _colors = [colors copy];
     _frontFill.colors = @[(id)colors[2].CGColor, (id)colors[4].CGColor, (id)colors[3].CGColor];
     _backFill.colors = @[(id)colors[0].CGColor, (id)colors[1].CGColor];
 }
@@ -227,6 +236,7 @@ static CAGradientLayer *fill(CAShapeLayer *shape) {
     [super layoutSubviews];
     CGRect bounds = self.bounds;
     _content.frame = bounds;
+    _metalView.frame = bounds;
     _lyricsBlur.frame = bounds;
     _backFill.frame = bounds;
     _frontFill.frame = bounds;
@@ -364,6 +374,7 @@ static float ease(float value, float target, double dt, double up, double down) 
         _back[band] = ease(_back[band], target, dt, still ? kStillEase : kBackUp, still ? kStillEase : kBackDown);
     }
     [self draw];
+    if (_metalView.ready) [_metalView renderBands:_front count:kBands time:now colors:_colors];
     BOOL idle = silent && self.settled;
     if (idle && !_idle) {
         // The last step down to rest, too small to see, so a settled hill is drawn exactly at rest.
