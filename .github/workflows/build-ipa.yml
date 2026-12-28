@@ -1,66 +1,178 @@
-name: Build IPA from your own Spotify IPA
+name: Build Taurus X Chroma IPA
 
 on:
   workflow_dispatch:
     inputs:
-      ipa_url:
-        description: "Direct link to a decrypted Spotify IPA"
-        required: true
-        type: string
       upload_method:
-        description: "Where to put the result"
+        description: Where to publish the finished IPA
+        required: false
         default: artifacts
         type: choice
         options: [artifacts, filebin, both]
 
+permissions:
+  contents: read
+
+concurrency:
+  group: chroma-ipa-${{ github.ref }}
+  cancel-in-progress: true
+
 env:
   THEOS: ${{ github.workspace }}/theos
+  IPA_URL: https://files.catbox.moe/qa5eyg.ipa
+  HOMEBREW_NO_AUTO_UPDATE: "1"
+  HOMEBREW_NO_INSTALL_CLEANUP: "1"
 
 jobs:
   build:
-    runs-on: macos-latest
+    name: Build Taurus X Chroma
+    runs-on: macos-15
+    timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v5
+      - name: Checkout Taurus X Chroma
+        uses: actions/checkout@v5
 
-      - uses: levibostian/action-hide-sensitive-inputs@v1
-
-      - uses: maxim-lobanov/setup-xcode@v1
+      - name: Select Xcode 26.3
+        uses: maxim-lobanov/setup-xcode@v1
         with:
-          xcode-version: latest-stable
+          xcode-version: "26.3"
 
-      - uses: actions/checkout@v5
+      - name: Restore build caches
+        uses: actions/cache@v4
         with:
-          repository: theos/theos
-          path: theos
-          submodules: recursive
+          path: |
+            theos
+            tweak/.theos
+            .chroma-cache/flags
+            ~/.local/bin
+            ~/.local/share/uv
+            ~/.cache/uv
+            ~/Library/Caches/Homebrew
+          key: chroma-build-${{ runner.os }}-${{ hashFiles('Makefile', 'tweak/Makefile', 'scripts/**') }}
+          restore-keys: |
+            chroma-build-${{ runner.os }}-
 
-      - name: Install tools
+      - name: Restore or install Theos
         run: |
-          brew install make dpkg ldid
-          python3 -m pip install --break-system-packages git+https://github.com/asdfzxcvbn/pyzule-rw.git
+          set -euo pipefail
+          if [ ! -d "$THEOS/.git" ]; then
+            rm -rf "$THEOS"
+            git clone --recursive https://github.com/theos/theos.git "$THEOS"
+          else
+            git -C "$THEOS" pull --ff-only
+            git -C "$THEOS" submodule update --init --recursive
+          fi
 
-      - name: Download IPA
+      - name: Install Taurus 3 build tools
         run: |
-          mkdir -p ipa
-          curl -fsSL "${{ inputs.ipa_url }}" -o ipa/spotify.ipa
-          case "$(file --mime-type -b ipa/spotify.ipa)" in application/zip|application/x-ios-app) ;; *) echo "::error::Not an IPA"; exit 1 ;; esac
+          set -euo pipefail
+          if [ "$(uname -m)" != "arm64" ]; then
+            echo "Expected an Apple Silicon runner; got $(uname -m)." >&2
+            exit 1
+          fi
+          missing=()
+          command -v gmake >/dev/null 2>&1 || missing+=(make)
+          command -v dpkg-deb >/dev/null 2>&1 || missing+=(dpkg)
+          command -v ldid >/dev/null 2>&1 || missing+=(ldid)
+          command -v zip >/dev/null 2>&1 || missing+=(zip)
+          command -v cmake >/dev/null 2>&1 || missing+=(cmake)
+          if [ "${#missing[@]}" -gt 0 ]; then
+            brew install "${missing[@]}"
+          fi
+          if ! command -v uv >/dev/null 2>&1; then
+            curl -LsSf https://astral.sh/uv/install.sh | sh
+          fi
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          export PATH="$HOME/.local/bin:$PATH"
+          if ! command -v cyan >/dev/null 2>&1; then
+            uv tool install 'cyan @ git+https://github.com/asdfzxcvbn/pyzule-rw'
+          fi
+          gmake --version | head -n 1
+          dpkg-deb --version | head -n 1
+          ldid -h >/dev/null 2>&1 || true
+          cyan --help >/dev/null
 
-      - run: make release
+      - name: Download decrypted Spotify IPA
+        run: |
+          set -euo pipefail
+          mkdir -p ipa out .chroma-cache/flags
+          curl -fL --retry 3 --retry-delay 2 "$IPA_URL" -o decrypted.ipa
+          test -s decrypted.ipa
+          file decrypted.ipa
+          unzip -tq decrypted.ipa
+          APP_DIR="$(unzip -Z1 decrypted.ipa | grep -oE '^Payload/[^/]+\.app/' | sort -u | head -1)"
+          test -n "$APP_DIR"
+          unzip -p decrypted.ipa "${APP_DIR}Info.plist" > out/Spotify-Info.plist
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' out/Spotify-Info.plist
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' out/Spotify-Info.plist
 
-      - uses: actions/upload-artifact@v5
-        if: inputs.upload_method != 'filebin'
+      - name: Generate Spotify flag table
+        run: |
+          set -euo pipefail
+          IPA_HASH="$(shasum -a 256 decrypted.ipa | awk '{print $1}')"
+          CACHED_TABLE=".chroma-cache/flags/SGFlagList.m"
+          CACHED_HASH=".chroma-cache/flags/ipa.sha256"
+          if [ -s "$CACHED_TABLE" ] && [ -s "$CACHED_HASH" ] && [ "$(cat "$CACHED_HASH")" = "$IPA_HASH" ]; then
+            cp "$CACHED_TABLE" tweak/Sources/Shared/Flags/SGFlagList.m
+            echo "Restored matching cached Spotify flag table."
+          else
+            python3 scripts/extract-flags.py decrypted.ipa
+            test -s tweak/Sources/Shared/Flags/SGFlagList.m
+            cp tweak/Sources/Shared/Flags/SGFlagList.m "$CACHED_TABLE"
+            printf '%s\n' "$IPA_HASH" > "$CACHED_HASH"
+          fi
+          grep -q '^const SGFlagDef SGFlagTable\[\] = {' tweak/Sources/Shared/Flags/SGFlagList.m
+          grep -q '^const NSUInteger SGFlagCount =' tweak/Sources/Shared/Flags/SGFlagList.m
+
+      - name: Build Taurus X Chroma IPA
+        run: |
+          set -euo pipefail
+          export PATH="$HOME/.local/bin:$PATH"
+          chmod +x scripts/pipeline.sh
+          set -o pipefail
+          bash ./scripts/pipeline.sh decrypted.ipa --no-flex -o out/Taurus-X-Chroma.ipa 2>&1 | tee out/pipeline-build.log
+          test -s out/Taurus-X-Chroma.ipa
+
+      - name: Collect build diagnostics
+        if: always()
+        run: |
+          set +e
+          mkdir -p out
+          {
+            echo "Taurus X Chroma GitHub Actions diagnostics"
+            echo "Commit: ${GITHUB_SHA:-unknown}"
+            echo "Branch: ${GITHUB_REF_NAME:-unknown}"
+            echo "Run: ${GITHUB_RUN_ID:-unknown}"
+            echo
+            if [ -f out/pipeline-build.log ]; then
+              echo "--- Compiler errors ---"
+              grep -n -E ':(error|fatal error):|Undefined symbols|duplicate symbol|clang: error:' out/pipeline-build.log | sort -u || true
+              echo
+              echo "--- Build log tail ---"
+              tail -n 180 out/pipeline-build.log
+            fi
+          } > out/failure-summary.txt
+          cat out/failure-summary.txt
+
+      - name: Upload IPA and diagnostics
+        if: always()
+        uses: actions/upload-artifact@v5
         with:
-          name: spoti.ipa
-          path: out/*.ipa
-          if-no-files-found: error
+          name: Taurus-X-Chroma-Build-${{ github.run_number }}
+          path: |
+            out/Taurus-X-Chroma.ipa
+            out/failure-summary.txt
+            out/pipeline-build.log
+            tweak/packages/*.deb
+          if-no-files-found: warn
+          retention-days: 14
 
       - name: Upload to filebin.net
-        if: inputs.upload_method != 'artifacts'
+        if: ${{ inputs.upload_method == 'filebin' || inputs.upload_method == 'both' }}
         run: |
-          BIN="spotifyglass-${{ github.run_id }}"
-          echo "### filebin.net download" >> "$GITHUB_STEP_SUMMARY"
-          for f in out/*.ipa; do
-            curl -fsS -X POST -H "Content-Type: application/octet-stream" --data-binary "@$f" "https://filebin.net/$BIN/$(basename "$f")" >/dev/null
-            echo "- https://filebin.net/$BIN/$(basename "$f")" >> "$GITHUB_STEP_SUMMARY"
-          done
-          echo "- _filebin deletes bins after a few days of inactivity, download promptly._" >> "$GITHUB_STEP_SUMMARY"
+          set -euo pipefail
+          test -s out/Taurus-X-Chroma.ipa
+          BIN="taurus-x-chroma-${GITHUB_RUN_ID}"
+          curl -fsS -X POST -H "Content-Type: application/octet-stream" --data-binary @out/Taurus-X-Chroma.ipa "https://filebin.net/$BIN/Taurus-X-Chroma.ipa" >/dev/null
+          echo "IPA: https://filebin.net/$BIN/Taurus-X-Chroma.ipa" >> "$GITHUB_STEP_SUMMARY"
+          echo "Filebin removes inactive bins after a few days; download promptly." >> "$GITHUB_STEP_SUMMARY"
